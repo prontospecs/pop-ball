@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>POP-BALL: V176 FINAL RELEASE</title>
+    <style>
+        /* --- ОСНОВНЫЕ СТИЛИ --- */
+        :root { --font: system-ui, -apple-system, sans-serif; --gold: #ffd700; --green: #32d74b; --red: #ff453a; --glass: rgba(20, 20, 20, 0.95); }
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+        body { width: 100%; height: 100%; background: #000; font-family: var(--font); overflow: hidden; position: fixed; top: 0; left: 0; touch-action: none; }
+        
+        #bg-layer { position: absolute; top:0; left:0; width:100%; height:100%; background: #111; z-index: 0; }
+        canvas { display: block; width: 100%; height: 100%; position: absolute; top: 0; left: 0; z-index: 1; }
+
+        /* УВЕДОМЛЕНИЯ */
+        #toast-msg { position: absolute; top: 20%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.9); border: 2px solid var(--gold); color: #fff; padding: 15px 30px; border-radius: 30px; font-weight: 900; z-index: 3000; pointer-events: none; opacity: 0; transition: opacity 0.3s; text-align: center; min-width: 200px; }
+        #toast-msg.show { opacity: 1; }
+
+        /* ЭКРАНЫ */
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(15px); }
+        .screen.active { display: flex; }
+
+        /* ЭЛЕМЕНТЫ UI */
+        .title { font-size: 42px; font-weight: 900; background: linear-gradient(to bottom, #fff, #bbb); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 10px; text-transform: uppercase; text-align: center; }
+        .btn { background: #fff; color: #000; border: none; padding: 18px 30px; font-size: 16px; font-weight: 900; border-radius: 30px; margin: 8px; width: 80%; max-width: 300px; text-transform: uppercase; cursor: pointer; box-shadow: 0 5px 20px rgba(255,255,255,0.15); transition: transform 0.1s; }
+        .btn:active { transform: scale(0.96); }
+        .btn-sec { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+        .coin-display { font-size: 24px; color: var(--gold); font-weight: 900; margin-bottom: 20px; background: rgba(255,215,0,0.1); padding: 10px 25px; border-radius: 30px; }
+
+        /* HUD */
+        .hud { position: absolute; bottom: 0; width: 100%; height: 110px; background: var(--glass); z-index: 50; border-top: 1px solid #444; display: none; justify-content: space-around; align-items: center; padding-bottom: 10px; }
+        .hud.active { display: flex; }
+        .stat-box { display: flex; flex-direction: column; align-items: center; color: #fff; flex: 1; }
+        .stat-lbl { font-size: 10px; opacity: 0.6; font-weight: 700; margin-bottom: 2px; }
+        .stat-val { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+        /* КАРТОЧКИ */
+        .scroll-area { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 95%; max-width: 380px; max-height: 50vh; overflow-y: auto; padding: 10px; }
+        .levels-grid { grid-template-columns: repeat(4, 1fr); }
+        .card { 
+            background: rgba(255,255,255,0.08); 
+            border-radius: 15px; 
+            padding: 10px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 90px; 
+            border: 2px solid transparent; 
+            transition: transform 0.1s; 
+            position: relative; 
+            color: #fff;
+        }
+        .card:active { transform: scale(0.95); }
+        .card.active { border-color: #fff; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 15px rgba(255,255,255,0.3); }
+        .card.locked { opacity: 0.3; pointer-events: none; background: #000; }
+        .card.boss { border-color: var(--red); background: rgba(255, 69, 58, 0.15); }
+        .card.boss-chaos { border-color: #be29ec; background: rgba(190, 41, 236, 0.15); }
+        .card.boss-mega { border-color: #0077be; background: rgba(0, 119, 190, 0.2); }
+        
+        .skin-icon { font-size: 32px; margin-bottom: 5px; }
+        .skin-price { color: var(--gold); font-weight: 900; font-size: 12px; margin-top: 5px; }
+
+        /* РУЛЕТКА */
+        #spin-window { width: 320px; height: 130px; background: #222; border: 4px solid var(--gold); border-radius: 10px; overflow: hidden; position: relative; margin-bottom: 20px; box-shadow: 0 0 30px rgba(255, 215, 0, 0.3); }
+        #spin-marker { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 4px; height: 100%; background: var(--red); z-index: 10; box-shadow: 0 0 10px var(--red); }
+        #spin-strip { display: flex; height: 100%; align-items: center; }
+        .spin-item { width: 120px; height: 130px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 70px; border-right: 1px solid #444; background: #333; }
+        .spin-item.premium { background-color: #1a0b2e; background-image: radial-gradient(white 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.5) 1px, transparent 1px); background-size: 30px 30px, 10px 10px; background-position: 0 0, 15px 15px; color: #fff; box-shadow: inset 0 0 20px #000; }
+        .spin-item.secret { background: radial-gradient(circle, #ffd700, #000); animation: pulse-mystery 0.5s infinite; }
+        .spin-big-icon { font-size: 140px; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); filter: drop-shadow(0 0 25px rgba(255,215,0,0.8)); margin-top: 20px; }
+        @keyframes popIn { 0%{transform:scale(0) rotate(-180deg);} 100%{transform:scale(1) rotate(0);} }
+
+        /* ЛОГОТИП */
+        .logo-svg { width: 120px; height: 120px; margin-bottom: 10px; animation: float 4s ease-in-out infinite; filter: drop-shadow(0 0 25px rgba(255,255,255,0.25)); }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        /* НАСТРОЙКИ */
+        .opt-block { width: 90%; max-width: 350px; margin-bottom: 15px; }
+        .opt-row { display: flex; gap: 8px; width: 100%; margin-bottom: 8px; justify-content: center;}
+        .opt-lbl { color: #888; font-size: 10px; font-weight: bold; margin-bottom: 5px; display: block; text-align: left; text-transform: uppercase; }
+        .opt-btn { flex: 1; padding: 14px; border-radius: 12px; font-weight: bold; font-size: 11px; background: rgba(255,255,255,0.05); color: #fff; border: 1px solid #444; cursor: pointer; min-width: 40px; }
+        .opt-btn.active { background: #fff; color: #000; border-color: #fff; box-shadow: 0 0 15px rgba(255,255,255,0.4); }
+        .opt-locked { opacity: 0.4; pointer-events: none; background: #111; border-color: #333; color: #777; }
+        
+        /* МЕДАЛИ */
+        .medal-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 90%; max-width: 350px; margin-bottom: 20px; }
+        .medal-slot { background: rgba(255,255,255,0.1); border-radius: 10px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 2px solid #333; cursor: pointer; }
+        .medal-slot.empty { opacity: 0.3; font-size: 12px; color: #555; }
+        .medal-slot.secret-locked { color: var(--red); font-weight: 900; font-size: 14px; border-color: var(--red); opacity: 0.8; }
+        .custom-badge { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; color: #fff; font-size: 5px; font-weight: 900; display: flex; align-items: center; justify-content: center; text-align: center; text-transform: uppercase; padding: 2px; box-shadow: 0 0 10px rgba(255,255,255,0.3); }
+        .badge-player { background: radial-gradient(circle, #ffd700 30%, #e6ac00 100%); color: #000; }
+        .badge-col { background: radial-gradient(circle, #00bfff 30%, #0077be 100%); }
+        .badge-space { background: #000; color: #fff; border-color: #888; }
+        
+        /* ОСТАЛЬНОЕ */
+        .shop-header { width: 100%; color: #888; font-size: 10px; font-weight: 900; margin: 15px 0 5px 0; text-align: left; padding-left: 10px; text-transform: uppercase; letter-spacing: 1px; grid-column: 1 / -1; }
+        .card.mystery-box { background: linear-gradient(135deg, #2b0a3d, #511378); border-color: #be29ec; box-shadow: 0 0 15px rgba(190, 41, 236, 0.4); grid-column: span 3; cursor: pointer;}
+        .mystery-icon { font-size: 40px; animation: pulse-mystery 1s infinite alternate; }
+        @keyframes pulse-mystery { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.1); filter: brightness(1.3); } }
+        
+        .info-txt { font-size: 13px; color: #ccc; text-align: left; padding: 0 20px; line-height: 1.5; margin-bottom: 10px; width: 100%; max-width: 400px; }
+        .info-h { color: var(--gold); font-weight: 900; margin-top: 15px; margin-bottom: 5px; text-transform: uppercase; text-align: center; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div id="bg-layer"></div>
+    <div id="toast-msg">СООБЩЕНИЕ</div>
+    
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud-layer" class="hud">
+        <button class="btn btn-sec" style="width: auto; padding: 10px 20px; border-radius: 15px;" onclick="router.goTo('menu'); game.stop();">МЕНЮ</button>
+        <div class="stat-box"><span class="stat-lbl">УРОВЕНЬ</span><span class="stat-val" id="v-lvl">1</span></div>
+        <div class="stat-box"><span class="stat-lbl">ЦЕЛЬ</span><span class="stat-val"><span id="v-obj">0</span>/<span id="v-max">30</span></span></div>
+        <div class="stat-box"><span class="stat-lbl">КЛИКИ</span><span class="stat-val"><span id="v-clk">0</span> / <span id="v-lim">75</span></span></div>
+        <div class="stat-box"><span class="stat-lbl">ВРЕМЯ</span><span class="stat-val" id="v-time">100</span></div>
+    </div>
+
+   <div id="menu-page" class="screen active">
+        <svg class="logo-svg" viewBox="0 0 100 100"><defs><radialGradient id="grad1" cx="35%" cy="35%" r="65%"><stop offset="0%" style="stop-color:rgba(255,255,255,0.95);stop-opacity:1" /><stop offset="100%" style="stop-color:rgba(0,119,190,0.1);stop-opacity:1" /></radialGradient></defs><circle cx="50" cy="50" r="45" fill="url(#grad1)" stroke="rgba(255,255,255,0.7)" stroke-width="2" /><path d="M70 70 Q 80 80 60 85" stroke="rgba(255,255,255,0.4)" stroke-width="2" fill="none" /><ellipse cx="35" cy="30" rx="12" ry="6" transform="rotate(-45 35 30)" fill="rgba(255,255,255,0.9)" /></svg>
+        
+        <div id="menu-medals" style="display: flex; gap: 5px; margin-bottom: 10px; height: 20px; justify-content: center;"></div>
+
+        <div class="title">POP-BALL</div>
+        <div class="coin-display">💎 <span id="v-rubies">0</span> | 🪙 <span id="menu-coins">0</span></div>
+        
+        <button id="btn-play" onclick="game.startLevel(settings.data.lvl)" class="btn">ИГРАТЬ</button>
+        <button onclick="router.goTo('levels')" class="btn btn-sec">УРОВНИ</button>
+        <button onclick="router.goTo('shop')" class="btn btn-sec">МАГАЗИН</button>
+        <button onclick="router.goTo('medals')" class="btn btn-sec">МЕДАЛИ</button>
+        <button onclick="router.goTo('settings')" class="btn btn-sec">НАСТРОЙКИ</button>
+    </div>
+    <div id="shop-page" class="screen"><div class="title">МАГАЗИН</div><div class="coin-display">🪙 <span id="shop-coins">0</span></div><div id="shop-list" class="scroll-area"></div><button onclick="router.goTo('menu')" class="btn btn-sec">НАЗАД</button></div>
+    <div id="levels-page" class="screen"><div class="title">УРОВНИ</div><div id="levels-list" class="scroll-area levels-grid"></div><button onclick="router.goTo('menu')" class="btn btn-sec">НАЗАД</button></div>
+    
+    <div id="spin-page" class="screen">
+        <div class="title" style="color:var(--gold)">РУЛЕТКА</div>
+        <div id="spin-window">
+            <div id="spin-marker"></div>
+            <div id="spin-strip"></div>
+        </div>
+        <div id="spin-status" style="margin-top:10px; font-weight:900; min-height:20px; color: #fff;">УДАЧИ!</div>
+        <div id="spin-result-area" style="min-height: 120px; display: flex; justify-content: center;"></div>
+        <button id="btn-spin-back" class="btn hide" style="display: none;" onclick="router.goTo('shop')">ЗАБРАТЬ</button>
+    </div>
+
+    <div id="medals-page" class="screen"><div class="title">НАГРАДЫ</div><div style="color:#888; font-size:12px; margin-bottom:10px;">ОТКРЫТО: <span id="m-count">0</span>/9</div><div id="medal-info-box" style="min-height: 60px; text-align: center; margin-bottom: 15px; width: 85%; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 10px;"><span id="m-name" style="font-weight: 900; color: #fff; display: block;">ИНФО</span><span id="m-desc" style="font-size: 12px; color: #ccc;">Нажми на медаль</span><span id="m-req" style="font-size: 10px; color: var(--red);"></span></div><div id="medals-grid" class="medal-grid"></div><button onclick="router.goTo('menu')" class="btn btn-sec">НАЗАД</button></div>
+
+    <div id="settings-page" class="screen">
+        <div class="title">НАСТРОЙКИ</div>
+        
+        <div class="opt-block"><span class="opt-lbl">СЛОЖНОСТЬ</span><div class="opt-row"><button class="opt-btn" id="diff-std" onclick="settings.setDiff('std')">STD</button><button class="opt-btn" id="diff-pro" onclick="settings.setDiff('pro')">PRO</button><button class="opt-btn" id="diff-hard" onclick="settings.setDiff('hard')">HARD</button></div></div>
+        
+        <div class="opt-block"><span class="opt-lbl">УСТРОЙСТВО</span><div class="opt-row"><button class="opt-btn" id="dev-pc" onclick="settings.setDev('pc')">PC 💻</button><button class="opt-btn" id="dev-mob" onclick="settings.setDev('mob')">MOBILE 📱</button></div></div>
+        
+        <div class="opt-block"><span class="opt-lbl">ЯЗЫК</span>
+            <div class="opt-row">
+                <button class="opt-btn" id="lang-ru" onclick="settings.setLang('ru')">RU</button>
+                <button class="opt-btn" id="lang-en" onclick="settings.setLang('en')">EN</button>
+                <button class="opt-btn" id="lang-es" onclick="settings.setLang('es')">ES</button>
+                <button class="opt-btn" id="lang-zh" onclick="settings.setLang('zh')">ZH</button>
+            </div>
+            <div class="opt-row">
+                <button class="opt-btn" id="lang-fr" onclick="settings.setLang('fr')">FR</button>
+                <button class="opt-btn" id="lang-de" onclick="settings.setLang('de')">DE</button>
+                <button class="opt-btn" id="lang-pt" onclick="settings.setLang('pt')">PT</button>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; width: 90%; max-width: 350px; margin-top: 15px;">
+            <button onclick="router.goTo('info')" class="btn btn-sec" style="flex: 1; margin: 0; background: #222;">ℹ️ ИНФО</button>
+            <button onclick="settings.resetProgress()" class="btn btn-sec" style="flex: 1; margin: 0; background: rgba(255, 69, 58, 0.2); border-color: var(--red);">☠️ СБРОС</button>
+        </div>
+
+        <button onclick="router.goTo('menu')" class="btn btn-sec" style="margin-top: 20px;">НАЗАД</button>
+    </div>
+
+    <div id="info-page" class="screen">
+        <div class="title">ИНФО</div>
+        <div class="scroll-area" style="text-align:center; display:block;">
+            <div class="info-h">ВЕРСИЯ</div><div class="info-txt" style="text-align: center;">V176 FINAL RELEASE</div>
+            <div class="info-h">ПРАВИЛА</div><div class="info-txt">Нажимай на шары, чтобы разделить их. Если шаров станет больше 30 - ты проиграл!</div>
+            <div class="info-h">ШАНСЫ ДРОПА</div><div class="info-txt">Обычный: 67%<br>Планетарный: 30%<br>СЕКРЕТ (🏆): 3%</div>
+            <div class="info-h">АЛМАЗЫ (💎)</div><div class="info-txt">Даются за победу над Мега Боссом (Ур. 50) на сложности HARD.</div>
+            <div class="info-h">СОЗДАТЕЛЬ</div><div class="info-txt" style="font-weight:900; color:#fff; text-align: center;">GEMINI & TIMA</div>
+        </div>
+        <button onclick="router.goTo('settings')" class="btn btn-sec">НАЗАД</button>
+    </div>
+
+    <div id="win-page" class="screen"><div style="font-size: 80px;">🏆</div><div class="title" style="color: var(--gold)">ПОБЕДА</div><div id="win-reward" style="font-size: 32px; color: #fff; font-weight: 900; margin-bottom: 30px;">+15 🪙</div><button onclick="game.nextLevel()" class="btn">ДАЛЕЕ</button><button onclick="router.goTo('menu')" class="btn btn-sec">МЕНЮ</button></div>
+    <div id="fail-page" class="screen"><div style="font-size: 80px;">😭</div><div class="title" style="color: var(--red)">ВЫ ПРОИГРАЛИ</div><button onclick="game.restartLevel()" class="btn">ЕЩЕ РАЗ</button><button onclick="router.goTo('menu')" class="btn btn-sec">МЕНЮ</button></div>
+
+    <script src="router.js"></script><script src="settings.js"></script><script src="medals.js"></script><script src="shop.js"></script><script src="game.js"></script>
+    <script>
+        // ГЛОБАЛЬНЫЙ КЛИК ДЛЯ ФУЛСКРИНА (Работает везде)
+        document.addEventListener('click', function() {
+            if (!document.fullscreenElement && typeof game !== 'undefined' && game.toggleFS) {
+                game.toggleFS();
+            }
+        }, { once: false }); // Работает постоянно
+
+        window.onload = function() { settings.load(); shop.render(); game.init(); medals.init(); };
+    </script>
+</body>
+</html>
